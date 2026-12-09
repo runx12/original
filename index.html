@@ -2146,7 +2146,7 @@ body.light-mode #panel-onboard-employee .dash-chip.active, body.light-mode /* Le
 </style>
 </head>
 <body>
-<div id="app-loading" aria-label="Loading"><div class="app-count" id="app-count">5</div></div>
+<div id="app-loading" aria-label="Loading"><div class="app-count" id="app-count">10</div></div>
 
 <!-- ── AUTH GATE OVERLAY ── -->
 <div id="xii-auth-gate">
@@ -6969,9 +6969,9 @@ function hmWeeklyFromMenu() {   // phone menu: Weekly Highlights replaces the Ov
   var mob = document.querySelector('.xii-mob-tab[data-tab="home"]'); if (mob) xiiMobSwitch('home', mob);
   openWeeklyHighlights();
 }
-function hmLoadTick() {   // 5 → 1 follows real progress (sheet requests started), not a timer
+function hmLoadTick() {   // 10 → 0 follows real progress (sheet requests started), not a timer
   var el = document.getElementById('app-count'); if (!el) return;
-  el.textContent = Math.max(1, 5 - Math.floor(Math.min(_loadN, LOAD_TOTAL) / LOAD_TOTAL * 5));
+  el.textContent = Math.max(0, 10 - Math.floor(Math.min(_loadN, LOAD_TOTAL) / LOAD_TOTAL * 10));
 }
 function hmHideLoading() { var el = document.getElementById('app-loading'); if (!el || el.classList.contains('done')) return; el.classList.add('done'); setTimeout(function() { el.style.display = 'none'; }, 350); }
 setTimeout(hmHideLoading, 25000);   // never leave someone staring at the spinner if a request hangs
