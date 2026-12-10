@@ -11,7 +11,7 @@
 // ══════════════════════════════════════════════════════════════════════════════
 
 const CONSUL_CONFIG = {
-  brand:            'ORIGINAL',                                   // ← UPDATE
+  brand:            'original',                                   // ← UPDATE
   primary_label:    'Riverside',                                  // ← UPDATE
   tagline:          'ORIGINAL APPROACH, UNMATCHED RESULTS',       // ← UPDATE (footer reads: ■ tagline ■)
 
