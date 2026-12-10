@@ -2198,7 +2198,7 @@ body.light-mode #panel-onboard-employee .dash-chip.active, body.light-mode /* Le
   <div class="tab" onclick="switchTab('pace',this)">Pace</div>
   <div class="tab" onclick="switchTab('countdown',this)">Countdown</div>
   <div class="tab" onclick="switchTab('calendar',this)">Calendar</div>
-  <div class="tab" onclick="switchTab('rankings',this)">Rankings</div>
+  <div class="tab" onclick="switchTab('rankings',this)">Status</div>
   <div class="tab" onclick="switchTab('status-incentive',this)">Chasers</div>
   <div class="tab" onclick="switchTab('roster',this)">Roster</div>
   <div class="tab" onclick="switchTab('onboard-employee',this)">Onboard</div>
@@ -6406,6 +6406,7 @@ document.addEventListener('keydown', function(e) {
 // ── REP JOURNEY (search a rep → onboarding, training, combine and draft on one timeline) ──
 // Sources: Onboarding (ob_employees), Lessons + Training Progress tabs, In Combine (COMBINE2_EMPLOYEES), Roster (leader/squad fallback).
 // Phone numbers are used for searching only and are never written to the page.
+var STARS_MAP = {};       // Recruiting Stars, straight from the Stars tab: id → {rec_points, rec_stars}
 var JR_LESSONS = [];      // [{section, order, title, ready, id}]   from tab "Lessons" (content column is not kept)
 var JR_TP = [];           // [{ts, mobile, id, event, item, value}]   from tab "Training Progress"
 var JR_REPS = [];         // merged rep records, rebuilt by jrBuild()
@@ -6739,7 +6740,10 @@ function hmRegion(mode) {
   });
   return { act: act, goal: goal };
 }
-function hmRegionLabel() { return ((typeof CONSUL_CONFIG !== 'undefined' && CONSUL_CONFIG.region_label) || 'Originals Region'); }
+function hmRegionLabel() {   // config region_label, else "<Brand> Region" (e.g. Original Region)
+  var c = (typeof CONSUL_CONFIG !== 'undefined') ? CONSUL_CONFIG : {};
+  return c.region_label || (hmTitleCase(c.brand || 'Original') + ' Region');
+}
 
 // ── Sign-in ──
 function hmFind(q) {
@@ -6792,14 +6796,14 @@ function hmBar(label, actual, goal, mode, big) {
 }
 function hmHeader(title, sub, act, goal, mode) {
   return '<div class="hm-card"><div class="hm-card-t">' + jrEsc(title) + '</div>' + (sub ? '<div class="hm-card-s">' + jrEsc(sub) + '</div>' : '')
-    + hmBar('SRA', act.SRA, goal.SRA, mode, true) + hmBar('IC', act.IC, goal.IC, mode, true)
-    + '<div class="hm-mini"><span>CS <b>' + hmFmt(act.CS) + '</b></span><span>CAP <b>' + hmFmt(act.CAP) + '</b></span></div></div>';
+    + hmBar('CS', act.CS, goal.CS || 0, mode) + hmBar('SRA', act.SRA, goal.SRA, mode, true)      // stage order: CS, SRA, CAP, IC
+    + hmBar('CAP', act.CAP, goal.CAP || 0, mode, true) + hmBar('IC', act.IC, goal.IC, mode, true) + '</div>';
 }
 function hmRow(name, sub, act, goal, mode, onclick) {
-  var sc = hmColor(act.SRA, goal.SRA, mode), ic = hmColor(act.IC, goal.IC, mode);
+  var sc = hmColor(act.SRA, goal.SRA, mode), cc = hmColor(act.CAP, goal.CAP || 0, mode), ic = hmColor(act.IC, goal.IC, mode);
   return '<button type="button" class="hm-row"' + (onclick ? ' onclick="' + onclick + '"' : ' disabled') + '><span class="hm-row-main"><span class="hm-row-n">' + jrEsc(name) + '</span>'
     + (sub ? '<span class="hm-row-s">' + jrEsc(sub) + '</span>' : '') + '</span>'
-    + '<span class="hm-row-v"><span class="' + sc + '"><em>SRA</em>' + hmFmt(act.SRA) + '</span><span class="' + ic + '"><em>IC</em>' + hmFmt(act.IC) + '</span><span class="n"><em>CAP</em>' + hmFmt(act.CAP) + '</span></span>'
+    + '<span class="hm-row-v"><span class="' + sc + '"><em>SRA</em>' + hmFmt(act.SRA) + '</span><span class="' + cc + '"><em>CAP</em>' + hmFmt(act.CAP) + '</span><span class="' + ic + '"><em>IC</em>' + hmFmt(act.IC) + '</span></span>'
     + (onclick ? '<span class="hm-chev">\u203A</span>' : '') + '</button>';
 }
 function hmSection(t) { return '<div class="hm-sec">' + t + '</div>'; }
@@ -6811,20 +6815,22 @@ function hmTitleCase(t) { return String(t || '').toLowerCase().replace(/\b\w/g, 
 function hmStatusCard(id, ent) {
   var rk = null; for (var i = 0; i < rankingsData.length; i++) if (String(rankingsData[i].id) === String(id)) { rk = rankingsData[i]; break; }
   var h = '';
-  if (rk) {
-    var cur = String(rk.currentRank || 'NO STATUS').toUpperCase(), nextKey = RANK_NEXT[cur], th = nextKey ? RANK_THRESHOLDS[nextKey] : null;
+  var q = QTD_MAP[id] || ent || {};
+  {
+    // Status is earned on IC alone. Progress uses the Totals-tab IC only (no Export-tab points).
+    var cur = String((rk && rk.currentRank) || 'NO STATUS').toUpperCase(), nextKey = RANK_NEXT[cur], th = nextKey ? RANK_THRESHOLDS[nextKey] : null;
     h += hmSection('Status') + '<div class="hm-card"><div class="hm-card-t">' + jrEsc(hmTitleCase(cur)) + '</div>';
     if (!th) h += '<div class="hm-card-s">Top status reached</div>';
     else {
       h += '<div class="hm-card-s">Progress to ' + jrEsc(hmTitleCase(nextKey)) + '</div>';
       var bar = function(l, v, goal) { v = +v || 0; var pct = goal > 0 ? Math.min(100, Math.round(v / goal * 100)) : 100;
         return '<div class="hm-m"><div class="hm-m-top"><span class="hm-m-l">' + l + '</span><span class="hm-m-v' + (v >= goal ? ' g' : '') + '">' + hmFmt(v) + '<small> / ' + goal + '</small></span></div><div class="hm-bar"><i class="' + (v >= goal ? 'g' : '') + '" style="width:' + pct + '%"></i></div></div>'; };
-      h += bar('SRA POINTS', rk.sraPoints, th.sra) + bar('IC (QUARTER)', rk.qInstalls, th.ic);
+      h += bar('IC THIS QUARTER', q.qtr_ic || 0, th.ic);
     }
     h += '</div>';
   }
-  var q = QTD_MAP[id] || ent || {};
-  if (q.rec_stars || q.rec_points != null) h += hmSection('Recruiting Stars') + '<div class="hm-card hm-stars">' + starRating(q.rec_stars, q.rec_points) + '</div>';
+  var stars = STARS_MAP[String(id)] || {};   // Stars tab only
+  if (stars.rec_stars || stars.rec_points != null) h += hmSection('Recruiting Stars') + '<div class="hm-card hm-stars">' + starRating(stars.rec_stars, stars.rec_points) + '</div>';
   return h;
 }
 function hmBodyFor(st, me) {
@@ -6846,8 +6852,7 @@ function hmBodyFor(st, me) {
     var e = WTD_MAP[st.rep], ro = hmRoster(st.rep) || {};
     if (!e) return '<div class="hm-empty">No numbers found for this rep yet.</div>';
     var v = hmVals(e, mode), g = repSraGoal(e, mode);
-    return hmHeader(e.name, [ro.squad, shortOffice(ro.office)].filter(Boolean).join(' \u00B7 '), v, { SRA: g, IC: 0 }, mode)
-      + '<div class="hm-grid">' + hmBar('CS', v.CS, 0, mode) + hmBar('CAP', v.CAP, 0, mode) + '</div>';
+    return hmHeader(e.name, [ro.squad, shortOffice(ro.office)].filter(Boolean).join(' \u00B7 '), v, { SRA: g, IC: 0 }, mode);
   }
   if (st.level === 'you') {
     if (!myEnt) return '<div class="hm-empty">We don\u2019t have numbers for you yet this ' + (mode === 'wtd' ? 'week' : 'quarter') + '.</div>';
@@ -6878,7 +6883,7 @@ function hmBodyFor(st, me) {
     var of = st.key || office;
     if (!of) return '<div class="hm-empty">No office found for you yet.</div>';
     var og = hmOfficeGoals(of, mode), oa = hmOfficeActual(of, mode);
-    h += hmHeader(of, 'Office', oa, { SRA: og.SRA || 0, IC: og.IC || 0 }, mode);
+    h += hmHeader(of, 'Office', oa, { CS: og.CS || 0, SRA: og.SRA || 0, CAP: og.CAP || 0, IC: og.IC || 0 }, mode);
     var sqs = {}; WTD_EMPLOYEES.forEach(function(e) { if (hmActive(e) && e.squad && shortOffice(e.office) === of) sqs[e.squad] = 1; });
     return h + hmSection('Squads') + Object.keys(sqs).sort().map(function(k) {
       return hmRow(k, '', hmSum(inSquad(k), mode), hmSquadGoals(k, mode), mode, "hmGo('squad','" + hmEsc1(k) + "')");
@@ -6886,10 +6891,10 @@ function hmBodyFor(st, me) {
   }
   if (st.level === 'region') {
     var rg = hmRegion(mode);
-    h += hmHeader(hmRegionLabel(), 'Region', rg.act, { SRA: rg.goal.SRA, IC: rg.goal.IC }, mode) + hmSection('Offices');
+    h += hmHeader(hmRegionLabel(), 'Region', rg.act, rg.goal, mode) + hmSection('Offices');
     return h + WH_OFFICES.map(function(o) {
       var og2 = hmOfficeGoals(o[0], mode);
-      return hmRow(o[0], '', hmOfficeActual(o[0], mode), { SRA: og2.SRA || 0, IC: og2.IC || 0 }, mode, "hmGo('office','" + hmEsc1(o[0]) + "')");
+      return hmRow(o[0], '', hmOfficeActual(o[0], mode), { SRA: og2.SRA || 0, CAP: og2.CAP || 0, IC: og2.IC || 0 }, mode, "hmGo('office','" + hmEsc1(o[0]) + "')");
     }).join('');
   }
   return '';
@@ -8498,7 +8503,7 @@ function buildSIFromRepPerf() {
   }
   if (!Object.keys(RANKINGS_MAP).length) {
     const emptyEl = document.getElementById('si-empty-state');
-    if (emptyEl) { emptyEl.textContent = 'Awaiting Rankings data from Sheets…'; emptyEl.style.display = 'block'; }
+    if (emptyEl) { emptyEl.textContent = 'Awaiting Status data from Sheets…'; emptyEl.style.display = 'block'; }
     return;
   }
 
@@ -8613,8 +8618,8 @@ function renderTable() {
     tbody.innerHTML = '';
     const hasRankings = Object.keys(RANKINGS_MAP).length > 0;
     empty.textContent = hasRankings
-      ? 'All reps currently qualify for Status Chasers — see Rankings for QTD progress.'
-      : 'Awaiting Rankings data from Sheets…';
+      ? 'All reps currently qualify for Status Chasers — see the Status tab for QTD progress.'
+      : 'Awaiting Status data from Sheets…';
     empty.style.display = 'block';
     const fc = document.getElementById('si-footer-count');
     if (fc) fc.textContent = '— 0 records';
@@ -9225,7 +9230,7 @@ function renderRankings() {
   if (!tbody) return;
 
   if (!rankingsData.length) {
-    tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state">Upload the Export CSV on the Data tab to load rankings</div></td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state">Upload the Export CSV on the Data tab to load status</div></td></tr>`;
     if (statsBar) statsBar.innerHTML = '';
     if (footer) footer.textContent = '■ No data loaded';
     return;
@@ -9308,7 +9313,7 @@ function renderRankings() {
 function renderRankingsMobile(data) {
   var list = document.getElementById('rankings-mobile-list');
   if (!list) return;
-  if (!data.length) { list.innerHTML = '<div style="padding:24px;color:var(--text-muted);text-align:center;font-size:13px">No rankings data</div>'; return; }
+  if (!data.length) { list.innerHTML = '<div style="padding:24px;color:var(--text-muted);text-align:center;font-size:13px">No status data</div>'; return; }
   var html = '';
   for (var i = 0; i < data.length; i++) {
     var r = data[i];
@@ -9795,6 +9800,7 @@ async function fetchSheetsData(opts) {
       var star = String(r['current star'] || '').trim();
       if (star) stMap[id].rec_stars = star;
     });
+    STARS_MAP = stMap;
     Object.keys(stMap).forEach(function(id) { var qtd = QTD_MAP[id]; if (qtd) { qtd.rec_points = stMap[id].rec_points; qtd.rec_stars = stMap[id].rec_stars; } });
   } catch(e) { errors.push('Stars: ' + e.message); }
 
@@ -10249,7 +10255,7 @@ function openRepModal(repId) {
 
     ${rkFull.llPoints != null ? `
     <div class="rm-section">
-      <div class="rm-section-title">Rankings</div>
+      <div class="rm-section-title">Status</div>
       <div class="rm-stat-grid">
         ${statBox('LLP',        rkFull.llPoints,  null)}
         ${statBox('Q Installs', rkFull.qInstalls, null)}
