@@ -16,6 +16,7 @@ const CONSUL_CONFIG = {
   tagline:          'ORIGINAL APPROACH, UNMATCHED RESULTS',       // ← UPDATE (footer reads: ■ tagline ■)
 
   sheets_id:        '1Awy-KgfNtf8IBAZf-nY8pmv26n0juNk28IRTfN0usn4',      // ← UPDATE
+  gateway_url:      'https://script.google.com/macros/s/AKfycbz6McnAqzA5jkACp_9KuFnJaUOSRUdvEqNyq8rYcu5dKbVv62KuCzlNHQie7mxU3ElhOA/exec',                                  // ← UPDATE after deploying the Consul Gateway (Apps Script web app /exec URL). Blank = read the Sheet directly (old behavior).
   oauth_client_id:  '824495442632-o4v639jl9rcsj7dq2fgvfcr6joj98s2c.apps.googleusercontent.com', // ← UPDATE
 
   admin_email:          'adam.howle@sunrun.com',       // ← UPDATE
