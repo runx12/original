@@ -33,17 +33,9 @@ const CONSUL_CONFIG = {
   office_colors: {
     'Riverside':      '#1F51FF',                          // ← UPDATE (Original neon blue)
     'Orange County':  '#F2CF9C',
-    'Newport Beach':  '#AADDDD',
   },
 
-  // Fallback only. The app reads the address and meeting times from the Info tab in the Google Sheet
-  // ("Your office" rows: Office address, Meeting times) and uses these values only if that tab is unavailable.
-  office_meeting_info: {
-    'Riverside': { days: 'Tuesday and Thursday', time: '11:00', address: '6250 Sycamore Canyon Blvd, Suite 200, Riverside, CA 92507' },
-  },
 
-  // Google Calendar embed URL for the Calendar tab
-  calendar_src: 'https://calendar.google.com/calendar/embed?height=600&wkst=1&ctz=America%2FLos_Angeles&showPrint=0&src=Y19hYTdhNGFiZTBhZmM5NjY3OGYyOWI0MGQxYzE4YWI4ZWZiMmQxNGU1M2UxNTc3ZDlmMTQxMTMyNjQwMTNhYzE4QGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20&src=Y19iOGJmZGE3OWUyOWU1ZDRlOWQzN2VkZjgzMzg1NGQ5NjhiMzBmNDM3NzFiYTBkNDlkMGM2ZWVlOTQ1YTU3MGQ0QGdyb3VwLmNhbGVuZGFyLmdvb2dsZS5jb20&color=%23d50000&color=%23f09300',
 
   // ── Brand mark + wordmark ─────────────────────────────────────────────────
   // The Original mark (two versions so it reads on both dark and light pages)
